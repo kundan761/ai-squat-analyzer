@@ -7,6 +7,7 @@ import AnalysisHistory from "./AnalysisHistory";
 import RepTimeline from "./RepTimeline";
 
 import type { RepStatistics } from "../services/repDetector";
+import AssessmentPDF from "./AssessmentPDF";
 
 interface UploadedVideo {
   id: string;
@@ -294,8 +295,13 @@ export default function VideoUpload({}: VideoUploadProps) {
       )}
 
       {/* Assessment results */}
-      {assessment && <AssessmentResults assessment={assessment} />}
+      {assessment && (
+        <div className="assessment-report-section">
+          <AssessmentResults assessment={assessment} />
 
+          <AssessmentPDF assessment={assessment} />
+        </div>
+      )}
       {/* Previously saved assessments */}
       <AnalysisHistory onSelectAssessment={handleOpenAssessment} />
     </div>

@@ -1390,3 +1390,35 @@ a {
     gap: 7px;
   }
 }
+
+.assessment-report-section {
+  width: 100%;
+  margin-top: 24px;
+}
+
+.download-pdf-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  margin-top: 20px;
+  padding: 13px 22px;
+  background: #b8f34a;
+  color: #151a15;
+  border: none;
+  border-radius: 9px;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: background 0.2s, transform 0.2s;
+}
+
+.download-pdf-button:hover {
+  background: #d0ff78;
+  transform: translateY(-2px);
+}
+
+.download-pdf-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
