@@ -1,0 +1,69 @@
+{
+  "videoId": "95874f59-94b1-49b0-9f4f-20f2361fbd1a",
+  "totalReps": 2,
+  "overallScore": 100,
+  "assessments": [
+    {
+      "repNumber": 1,
+      "overallStatus": "good",
+      "metrics": [
+        {
+          "name": "Minimum Knee Angle",
+          "value": 68,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Indicates the maximum knee flexion detected during this repetition."
+        },
+        {
+          "name": "Squat Depth Indicator",
+          "value": 68,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Uses the minimum knee angle as a rough indicator of squat depth."
+        },
+        {
+          "name": "Repetition Duration",
+          "value": 2.73,
+          "unit": "seconds",
+          "status": "good",
+          "message": "Measures the total duration of the repetition."
+        }
+      ],
+      "recommendations": [
+        "No issues were identified by the currently implemented checks."
+      ]
+    },
+    {
+      "repNumber": 2,
+      "overallStatus": "good",
+      "metrics": [
+        {
+          "name": "Minimum Knee Angle",
+          "value": 70,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Indicates the maximum knee flexion detected during this repetition."
+        },
+        {
+          "name": "Squat Depth Indicator",
+          "value": 70,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Uses the minimum knee angle as a rough indicator of squat depth."
+        },
+        {
+          "name": "Repetition Duration",
+          "value": 2.83,
+          "unit": "seconds",
+          "status": "good",
+          "message": "Measures the total duration of the repetition."
+        }
+      ],
+      "recommendations": [
+        "No issues were identified by the currently implemented checks."
+      ]
+    }
+  ],
+  "summary": "2 of 2 assessable repetitions passed the current checks.",
+  "createdAt": "2026-12-22T20:18:51.442Z"
+}
