@@ -1,164 +1,269 @@
 
 import { useEffect, useRef } from "react";
+
 import {
   initializePoseDetection,
   detectPose,
 } from "../services/poseDetection";
 
+import {
+  calculateSquatAngles,
+} from "../services/angleCalculator";
+
+import {
+  RepDetector,
+} from "../services/repDetector";
+
 interface PoseOverlayProps {
   video: HTMLVideoElement | null;
 }
 
-const CONNECTIONS: [number, number][] = [
-  [11, 12],
-  [11, 13],
-  [13, 15],
-  [12, 14],
-  [14, 16],
-  [11, 23],
-  [12, 24],
-  [23, 24],
-  [23, 25],
-  [25, 27],
-  [24, 26],
-  [26, 28],
-  [27, 29],
-  [29, 31],
-  [28, 30],
-  [30, 32],
-];
-
-export default function PoseOverlay({ video }: PoseOverlayProps) {
+export default function PoseOverlay({
+  video,
+}: PoseOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
-    // Check that the video element exists.
     if (!video) return;
 
-    // Create a non-null reference for TypeScript.
-    const videoElement: HTMLVideoElement = video;
-
     const canvas = canvasRef.current;
-    if (!canvas) return;
+    const context = canvas?.getContext("2d");
 
-    const context = canvas.getContext("2d");
-    if (!context) return;
+    if (!canvas || !context) return;
 
-    let animationId = 0;
-    let active = true;
-    let lastVideoTime = -1;
+    let animationFrameId = 0;
+    let isActive = true;
+    let lastLogTime = 0;
     let lastTimestamp = 0;
 
-    async function startDetection() {
-      try {
-        await initializePoseDetection();
+    const repDetector = new RepDetector();
 
-        if (!active) return;
+    const runDetection = async () => {
+      try {
+        const poseLandmarker =
+          await initializePoseDetection();
+
+        if (!isActive) return;
 
         console.log("Starting pose detection...");
 
-        function processFrame() {
-          if (!active) return;
+        const detectFrame = () => {
+          if (!isActive) return;
 
           if (
-            !videoElement.paused &&
-            !videoElement.ended &&
-            videoElement.readyState >=
-              HTMLMediaElement.HAVE_CURRENT_DATA
+            video.readyState >=
+            HTMLMediaElement.HAVE_CURRENT_DATA
           ) {
-            const width = videoElement.videoWidth;
-            const height = videoElement.videoHeight;
-            const currentTime = videoElement.currentTime;
+            const width = video.videoWidth;
+            const height = video.videoHeight;
 
-            if (
-              width > 0 &&
-              height > 0 &&
-              currentTime !== lastVideoTime
-            ) {
-              lastVideoTime = currentTime;
+            if (width > 0 && height > 0) {
+              canvas.width = width;
+              canvas.height = height;
 
-              // Ensure timestamps always increase.
+              context.clearRect(
+                0,
+                0,
+                width,
+                height
+              );
+
               const timestamp = Math.max(
                 1,
-                Math.round(currentTime * 1000),
+                Math.round(video.currentTime * 1000),
                 lastTimestamp + 1
               );
 
               lastTimestamp = timestamp;
 
-              // Match canvas resolution to video resolution.
-              canvas.width = width;
-              canvas.height = height;
-
-              context.clearRect(0, 0, width, height);
-
-              // Detect body landmarks.
-              const result = detectPose(
-                videoElement,
+              const results = detectPose(
+                video,
                 timestamp
               );
 
-              const landmarks = result.landmarks?.[0];
+              if (results.landmarks.length > 0) {
+                const landmarks = results.landmarks[0];
 
-              if (landmarks) {
-                // Draw skeleton connections.
-                context.strokeStyle = "#00e676";
-                context.lineWidth = Math.max(2, width / 300);
+                // Calculate joint angles.
+                const angles = calculateSquatAngles(
+                  landmarks,
+                  width,
+                  height
+                );
 
-                for (const [start, end] of CONNECTIONS) {
-                  const a = landmarks[start];
-                  const b = landmarks[end];
+                // Detect squat repetitions.
+                const repResult = repDetector.update(
+                  angles,
+                  timestamp
+                );
 
-                  if (
-                    a &&
-                    b &&
-                    (a.visibility ?? 1) > 0.5 &&
-                    (b.visibility ?? 1) > 0.5
-                  ) {
-                    context.beginPath();
-                    context.moveTo(a.x * width, a.y * height);
-                    context.lineTo(b.x * width, b.y * height);
-                    context.stroke();
-                  }
-                }
-
-                // Draw detected landmark points.
-                context.fillStyle = "#ff1744";
-
-                landmarks.forEach((point) => {
-                  if ((point.visibility ?? 1) <= 0.5) return;
+                // Draw pose landmarks.
+                for (const landmark of landmarks) {
+                  const x = landmark.x * width;
+                  const y = landmark.y * height;
 
                   context.beginPath();
+
                   context.arc(
-                    point.x * width,
-                    point.y * height,
-                    Math.max(3, width / 180),
+                    x,
+                    y,
+                    4,
                     0,
-                    Math.PI * 2
+                    2 * Math.PI
                   );
+
+                  context.fillStyle = "red";
                   context.fill();
-                });
+                }
+
+                // Draw pose connections.
+                const connections =
+                  poseLandmarker.constructor
+                    ? [
+                        [11, 12],
+                        [11, 13],
+                        [13, 15],
+                        [12, 14],
+                        [14, 16],
+                        [11, 23],
+                        [12, 24],
+                        [23, 24],
+                        [23, 25],
+                        [25, 27],
+                        [27, 31],
+                        [24, 26],
+                        [26, 28],
+                        [28, 32],
+                      ]
+                    : [];
+
+                context.strokeStyle = "#00FF00";
+                context.lineWidth = 3;
+
+                for (const [start, end] of connections) {
+                  const pointA = landmarks[start];
+                  const pointB = landmarks[end];
+
+                  if (!pointA || !pointB) continue;
+
+                  if (
+                    (pointA.visibility ?? 1) < 0.5 ||
+                    (pointB.visibility ?? 1) < 0.5
+                  ) {
+                    continue;
+                  }
+
+                  context.beginPath();
+
+                  context.moveTo(
+                    pointA.x * width,
+                    pointA.y * height
+                  );
+
+                  context.lineTo(
+                    pointB.x * width,
+                    pointB.y * height
+                  );
+
+                  context.stroke();
+                }
+
+                // Draw information panel.
+                context.fillStyle =
+                  "rgba(0, 0, 0, 0.75)";
+
+                context.fillRect(
+                  10,
+                  10,
+                  245,
+                  125
+                );
+
+                context.fillStyle = "white";
+                context.font = "bold 18px Arial";
+
+                context.fillText(
+                  `Reps: ${repResult.repCount}`,
+                  20,
+                  38
+                );
+
+                context.font = "15px Arial";
+
+                context.fillText(
+                  `Phase: ${repResult.phase}`,
+                  20,
+                  65
+                );
+
+                context.fillText(
+                  `Knee angle: ${
+                    repResult.kneeAngle ?? "--"
+                  }°`,
+                  20,
+                  90
+                );
+
+                context.fillText(
+                  `Side: ${repResult.selectedSide}`,
+                  20,
+                  115
+                );
+
+                // Log completed repetitions.
+                if (repResult.completedRep) {
+                  console.log(
+                    "Completed Squat Rep:",
+                    repResult.completedRep
+                  );
+
+                  console.log(
+                    "Rep History:",
+                    repDetector.getHistory()
+                  );
+                }
+
+                // Log analysis once per second.
+                const now = performance.now();
+
+                if (now - lastLogTime >= 1000) {
+                  console.log(
+                    "Squat Joint Angles:",
+                    angles
+                  );
+
+                  console.log(
+                    "Repetition Analysis:",
+                    repResult
+                  );
+
+                  lastLogTime = now;
+                }
               }
             }
           }
 
-          // Continue processing video frames.
-          animationId = requestAnimationFrame(processFrame);
-        }
+          if (isActive) {
+            animationFrameId =
+              requestAnimationFrame(detectFrame);
+          }
+        };
 
-        processFrame();
+        detectFrame();
       } catch (error) {
-        console.error("Pose detection failed:", error);
+        console.error(
+          "Pose detection failed:",
+          error
+        );
       }
-    }
+    };
 
-    startDetection();
+    void runDetection();
 
-    // Clean up when the component unmounts or video changes.
     return () => {
-      active = false;
-      cancelAnimationFrame(animationId);
-      context.clearRect(0, 0, canvas.width, canvas.height);
+      isActive = false;
+
+      cancelAnimationFrame(animationFrameId);
     };
   }, [video]);
 
