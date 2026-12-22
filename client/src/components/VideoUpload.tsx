@@ -1,6 +1,16 @@
 
-import { useEffect, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useState,
+} from "react";
+
 import PoseOverlay from "./PoseOverlay";
+import AnalysisDashboard from "./AnalysisDashboard";
+
+import type {
+  RepStatistics,
+} from "../services/repDetector";
 
 interface UploadedVideo {
   id: string;
@@ -11,15 +21,24 @@ interface UploadedVideo {
 }
 
 export default function VideoUpload() {
-  const [selectedFile, setSelectedFile] = useState<File | null>(null);
-  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [selectedFile, setSelectedFile] =
+    useState<File | null>(null);
+
+  const [videoUrl, setVideoUrl] =
+    useState<string | null>(null);
+
   const [videoElement, setVideoElement] =
     useState<HTMLVideoElement | null>(null);
 
   const [uploading, setUploading] = useState(false);
+
   const [message, setMessage] = useState("");
+
   const [uploadedVideo, setUploadedVideo] =
     useState<UploadedVideo | null>(null);
+
+  const [repHistory, setRepHistory] =
+    useState<RepStatistics[]>([]);
 
   useEffect(() => {
     return () => {
@@ -28,6 +47,13 @@ export default function VideoUpload() {
       }
     };
   }, [videoUrl]);
+
+  const handleRepsUpdate = useCallback(
+    (reps: RepStatistics[]) => {
+      setRepHistory(reps);
+    },
+    []
+  );
 
   const handleFileChange = (
     event: React.ChangeEvent<HTMLInputElement>
@@ -43,20 +69,25 @@ export default function VideoUpload() {
     ];
 
     if (!allowedTypes.includes(file.type)) {
-      setMessage("Please select an MP4, MOV, or WebM video.");
+      setMessage(
+        "Please select an MP4, MOV, or WebM video."
+      );
       return;
     }
 
     if (file.size > 100 * 1024 * 1024) {
-      setMessage("Video size must be less than 100MB.");
+      setMessage(
+        "Video size must be less than 100MB."
+      );
       return;
     }
 
     setSelectedFile(file);
     setMessage("");
     setUploadedVideo(null);
-
     setVideoElement(null);
+    setRepHistory([]);
+
     setVideoUrl(URL.createObjectURL(file));
   };
 
@@ -71,6 +102,7 @@ export default function VideoUpload() {
       setMessage("");
 
       const formData = new FormData();
+
       formData.append("video", selectedFile);
 
       const response = await fetch(
@@ -84,7 +116,9 @@ export default function VideoUpload() {
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(data.message || "Upload failed.");
+        throw new Error(
+          data.message || "Upload failed."
+        );
       }
 
       setUploadedVideo(data.video);
@@ -119,14 +153,15 @@ export default function VideoUpload() {
             playsInline
           />
 
-          <PoseOverlay video={videoElement} />
+          <PoseOverlay
+            video={videoElement}
+            onRepsUpdate={handleRepsUpdate}
+          />
         </div>
       )}
 
       {selectedFile && (
-        <p>
-          Selected: {selectedFile.name}
-        </p>
+        <p>Selected: {selectedFile.name}</p>
       )}
 
       <button
@@ -141,12 +176,26 @@ export default function VideoUpload() {
       {uploadedVideo && (
         <div className="upload-result">
           <h3>Uploaded Video Details</h3>
-          <p>Filename: {uploadedVideo.originalName}</p>
+
           <p>
-            Size: {(uploadedVideo.size / (1024 * 1024)).toFixed(2)} MB
+            Filename: {uploadedVideo.originalName}
           </p>
+
+          <p>
+            Size:{" "}
+            {(
+              uploadedVideo.size /
+              (1024 * 1024)
+            ).toFixed(2)}{" "}
+            MB
+          </p>
+
           <p>Video ID: {uploadedVideo.id}</p>
         </div>
+      )}
+
+      {videoUrl && (
+        <AnalysisDashboard reps={repHistory} />
       )}
     </div>
   );

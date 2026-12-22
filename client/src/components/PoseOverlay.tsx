@@ -14,12 +14,35 @@ import {
   RepDetector,
 } from "../services/repDetector";
 
+import type {
+  RepStatistics,
+} from "../services/repDetector";
+
 interface PoseOverlayProps {
   video: HTMLVideoElement | null;
+  onRepsUpdate?: (reps: RepStatistics[]) => void;
 }
+
+const POSE_CONNECTIONS: [number, number][] = [
+  [11, 12],
+  [11, 13],
+  [13, 15],
+  [12, 14],
+  [14, 16],
+  [11, 23],
+  [12, 24],
+  [23, 24],
+  [23, 25],
+  [25, 27],
+  [27, 31],
+  [24, 26],
+  [26, 28],
+  [28, 32],
+];
 
 export default function PoseOverlay({
   video,
+  onRepsUpdate,
 }: PoseOverlayProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
@@ -84,63 +107,24 @@ export default function PoseOverlay({
               if (results.landmarks.length > 0) {
                 const landmarks = results.landmarks[0];
 
-                // Calculate joint angles.
+                // Calculate squat joint angles.
                 const angles = calculateSquatAngles(
                   landmarks,
                   width,
                   height
                 );
 
-                // Detect squat repetitions.
+                // Update repetition detector.
                 const repResult = repDetector.update(
                   angles,
                   timestamp
                 );
 
-                // Draw pose landmarks.
-                for (const landmark of landmarks) {
-                  const x = landmark.x * width;
-                  const y = landmark.y * height;
-
-                  context.beginPath();
-
-                  context.arc(
-                    x,
-                    y,
-                    4,
-                    0,
-                    2 * Math.PI
-                  );
-
-                  context.fillStyle = "red";
-                  context.fill();
-                }
-
-                // Draw pose connections.
-                const connections =
-                  poseLandmarker.constructor
-                    ? [
-                        [11, 12],
-                        [11, 13],
-                        [13, 15],
-                        [12, 14],
-                        [14, 16],
-                        [11, 23],
-                        [12, 24],
-                        [23, 24],
-                        [23, 25],
-                        [25, 27],
-                        [27, 31],
-                        [24, 26],
-                        [26, 28],
-                        [28, 32],
-                      ]
-                    : [];
-
+                // Draw skeleton connections.
                 context.strokeStyle = "#00FF00";
                 context.lineWidth = 3;
 
-                for (const [start, end] of connections) {
+                for (const [start, end] of POSE_CONNECTIONS) {
                   const pointA = landmarks[start];
                   const pointB = landmarks[end];
 
@@ -168,18 +152,43 @@ export default function PoseOverlay({
                   context.stroke();
                 }
 
-                // Draw information panel.
+                // Draw pose landmarks.
+                for (const landmark of landmarks) {
+                  if (
+                    (landmark.visibility ?? 1) < 0.5
+                  ) {
+                    continue;
+                  }
+
+                  const x = landmark.x * width;
+                  const y = landmark.y * height;
+
+                  context.beginPath();
+
+                  context.arc(
+                    x,
+                    y,
+                    4,
+                    0,
+                    2 * Math.PI
+                  );
+
+                  context.fillStyle = "red";
+                  context.fill();
+                }
+
+                // Draw live analysis panel.
                 context.fillStyle =
-                  "rgba(0, 0, 0, 0.75)";
+                  "rgba(0, 0, 0, 0.8)";
 
                 context.fillRect(
                   10,
                   10,
-                  245,
-                  125
+                  250,
+                  135
                 );
 
-                context.fillStyle = "white";
+                context.fillStyle = "#FFFFFF";
                 context.font = "bold 18px Arial";
 
                 context.fillText(
@@ -201,17 +210,19 @@ export default function PoseOverlay({
                     repResult.kneeAngle ?? "--"
                   }°`,
                   20,
-                  90
+                  92
                 );
 
                 context.fillText(
                   `Side: ${repResult.selectedSide}`,
                   20,
-                  115
+                  119
                 );
 
-                // Log completed repetitions.
+                // Handle completed repetitions.
                 if (repResult.completedRep) {
+                  const history = repDetector.getHistory();
+
                   console.log(
                     "Completed Squat Rep:",
                     repResult.completedRep
@@ -219,11 +230,14 @@ export default function PoseOverlay({
 
                   console.log(
                     "Rep History:",
-                    repDetector.getHistory()
+                    history
                   );
+
+                  // Update React dashboard.
+                  onRepsUpdate?.(history);
                 }
 
-                // Log analysis once per second.
+                // Log current analysis once per second.
                 const now = performance.now();
 
                 if (now - lastLogTime >= 1000) {
@@ -239,6 +253,13 @@ export default function PoseOverlay({
 
                   lastLogTime = now;
                 }
+              } else {
+                context.clearRect(
+                  0,
+                  0,
+                  width,
+                  height
+                );
               }
             }
           }
@@ -265,7 +286,7 @@ export default function PoseOverlay({
 
       cancelAnimationFrame(animationFrameId);
     };
-  }, [video]);
+  }, [video, onRepsUpdate]);
 
   return (
     <canvas
