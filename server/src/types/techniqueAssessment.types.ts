@@ -1,8 +1,4 @@
-
-export type AssessmentStatus =
-  | "good"
-  | "needs_improvement"
-  | "cannot_assess";
+export type AssessmentStatus = "good" | "needs_improvement" | "cannot_assess";
 
 export interface RepMeasurement {
   repNumber: number;
@@ -11,6 +7,9 @@ export interface RepMeasurement {
   durationMs: number;
   startTimeMs: number;
   endTimeMs: number;
+  minimumTorsoInclination?: number | null;
+  maximumTorsoInclination?: number | null;
+  averageTorsoInclination?: number | null;
 }
 
 export interface TechniqueCriterion {
@@ -20,6 +19,7 @@ export interface TechniqueCriterion {
   message: string;
   recommendation: string;
   measuredValue?: number;
+  measuredUnit?: string;
 }
 
 export interface TechniqueAssessment {

@@ -55,6 +55,7 @@ function assessSquatDepth(
       status: "good",
       score: 100,
       measuredValue: Math.round(averageMinimumAngle),
+      measuredUnit: "degrees",
       message: "Your measured knee angles indicate good squat depth.",
       recommendation: "Continue maintaining consistent depth.",
     };
@@ -66,6 +67,7 @@ function assessSquatDepth(
       status: "needs_improvement",
       score: 70,
       measuredValue: Math.round(averageMinimumAngle),
+      measuredUnit: "degrees",
       message: "Your squat depth may be slightly limited.",
       recommendation:
         "Work toward a greater and more consistent range of motion, if comfortable.",
@@ -77,6 +79,7 @@ function assessSquatDepth(
     status: "needs_improvement",
     score: 40,
     measuredValue: Math.round(averageMinimumAngle),
+    measuredUnit: "degrees",
     message: "Your measured knee angles suggest limited squat depth.",
     recommendation:
       "Gradually improve your squat range of motion while maintaining control.",
@@ -143,6 +146,7 @@ function assessRepConsistency(
       status: "good",
       score: 100,
       measuredValue: Math.round(coefficientOfVariation),
+      measuredUnit: "%",
       message: "Your repetition durations are consistent.",
       recommendation: "Maintain this controlled rhythm.",
     };
@@ -154,6 +158,7 @@ function assessRepConsistency(
       status: "needs_improvement",
       score: 70,
       measuredValue: Math.round(coefficientOfVariation),
+      measuredUnit: "%",
       message: "Your repetition durations vary somewhat.",
       recommendation: "Try to maintain a steadier movement tempo.",
     };
@@ -164,6 +169,7 @@ function assessRepConsistency(
     status: "needs_improvement",
     score: 40,
     measuredValue: Math.round(coefficientOfVariation),
+    measuredUnit: "%",
     message: "Your repetition durations vary considerably.",
     recommendation: "Focus on maintaining a controlled, repeatable pace.",
   };
@@ -203,6 +209,8 @@ function assessRepDuration(
     validDurations.reduce((sum, duration) => sum + duration, 0) /
     validDurations.length;
 
+  const averageDurationSeconds = averageDuration / 1000;
+
   if (
     averageDuration >= MIN_REP_DURATION_MS &&
     averageDuration <= MAX_REP_DURATION_MS
@@ -211,7 +219,8 @@ function assessRepDuration(
       name: "Rep duration",
       status: "good",
       score: 100,
-      measuredValue: Math.round(averageDuration),
+      measuredValue: Number(averageDurationSeconds.toFixed(2)),
+      measuredUnit: "seconds",
       message: "Average repetition duration is within the configured range.",
       recommendation: "Continue using a controlled movement tempo.",
     };
@@ -221,7 +230,8 @@ function assessRepDuration(
     name: "Rep duration",
     status: "needs_improvement",
     score: 60,
-    measuredValue: Math.round(averageDuration),
+    measuredValue: Number(averageDurationSeconds.toFixed(2)),
+    measuredUnit: "seconds",
     message:
       averageDuration < MIN_REP_DURATION_MS
         ? "Your repetitions may be too fast."
@@ -231,15 +241,46 @@ function assessRepDuration(
   };
 }
 
-function assessTorsoInclination(): TechniqueCriterion {
+function assessTorsoInclination(
+  reps: RepMeasurement[]
+): TechniqueCriterion {
+  const validMeasurements = reps
+    .map((rep) => rep.averageTorsoInclination)
+    .filter(
+      (angle): angle is number =>
+        typeof angle === "number" &&
+        Number.isFinite(angle) &&
+        angle >= 0 &&
+        angle <= 90
+    );
+
+  if (validMeasurements.length === 0) {
+    return {
+      name: "Torso inclination",
+      status: "cannot_assess",
+      score: null,
+      message:
+        "A reliable torso-inclination measurement was not available.",
+      recommendation:
+        "Ensure your shoulders and hips remain visible throughout the video.",
+    };
+  }
+
+  const averageInclination =
+    validMeasurements.reduce((sum, angle) => sum + angle, 0) /
+    validMeasurements.length;
+
   return {
     name: "Torso inclination",
     status: "cannot_assess",
     score: null,
+    measuredValue: Number(averageInclination.toFixed(1)),
+    measuredUnit: "degrees",
     message:
-      "Torso inclination is not currently included in the stored repetition measurements.",
+      `Average measured torso inclination: ${averageInclination.toFixed(1)}°. ` +
+      "This measurement is displayed for reference and is not assigned a pass/fail grade.",
     recommendation:
-      "A reliable torso-angle measurement is needed before evaluating this criterion.",
+      "Review your torso position in the video. Appropriate inclination depends on your body proportions, squat style, and camera angle.",
   };
 }
 
@@ -250,7 +291,7 @@ export function evaluateSquatTechnique(
     assessSquatDepth(reps),
     assessRepConsistency(reps),
     assessRepDuration(reps),
-    assessTorsoInclination(),
+    assessTorsoInclination(reps),
   ];
 
   const scoredCriteria = criteria.filter(

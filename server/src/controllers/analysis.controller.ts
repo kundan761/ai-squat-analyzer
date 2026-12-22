@@ -1,4 +1,3 @@
-
 import type { Request, Response } from "express";
 import { z } from "zod";
 
@@ -21,6 +20,9 @@ const repSchema = z.object({
   kneeSide: z.enum(["left", "right"]),
   startTimeMs: z.number().nonnegative(),
   endTimeMs: z.number().nonnegative(),
+  minimumTorsoInclination: z.number().min(0).max(90).nullable().optional(),
+  maximumTorsoInclination: z.number().min(0).max(90).nullable().optional(),
+  averageTorsoInclination: z.number().min(0).max(90).nullable().optional(),
 });
 
 const analysisSchema = z.object({
@@ -55,9 +57,7 @@ export async function analyzeVideo(req: Request, res: Response) {
     const { reps } = validation.data;
 
     // 1. Assess each repetition individually.
-    const assessments = reps.map((rep) =>
-      assessRepetition(rep)
-    );
+    const assessments = reps.map((rep) => assessRepetition(rep));
 
     // 2. Evaluate overall squat technique.
     const techniqueAssessment = evaluateSquatTechnique(reps);
@@ -90,7 +90,6 @@ export async function analyzeVideo(req: Request, res: Response) {
       message: "Squat technique assessment generated successfully.",
       analysis,
     });
-
   } catch (error) {
     console.error("Assessment error:", error);
 
@@ -102,10 +101,7 @@ export async function analyzeVideo(req: Request, res: Response) {
 }
 
 // Retrieve a previously saved assessment.
-export async function getVideoAssessment(
-  req: Request,
-  res: Response
-) {
+export async function getVideoAssessment(req: Request, res: Response) {
   const { videoId } = req.params;
 
   const validVideoId = videoIdSchema.safeParse(videoId);
@@ -131,7 +127,6 @@ export async function getVideoAssessment(
       success: true,
       analysis: assessment,
     });
-
   } catch (error) {
     console.error("Assessment retrieval error:", error);
 
@@ -143,10 +138,7 @@ export async function getVideoAssessment(
 }
 
 // Retrieve assessment history.
-export async function getAllVideoAssessments(
-  req: Request,
-  res: Response
-) {
+export async function getAllVideoAssessments(req: Request, res: Response) {
   try {
     const assessments = await getAllAssessments();
 
@@ -163,7 +155,6 @@ export async function getAllVideoAssessments(
       total: history.length,
       history,
     });
-
   } catch (error) {
     console.error("Assessment history error:", error);
 

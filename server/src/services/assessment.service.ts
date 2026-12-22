@@ -38,9 +38,7 @@ function assessMetric(
   };
 }
 
-export function assessRepetition(
-  rep: RepStatistics
-): RepAssessment {
+export function assessRepetition(rep: RepStatistics): RepAssessment {
   const durationSeconds = rep.durationMs / 1000;
 
   const kneeMetric = assessMetric(
@@ -70,12 +68,39 @@ export function assessRepetition(
     "Measures the total duration of the repetition."
   );
 
+  // Torso inclination is measured but not assigned a pass/fail grade.
+  const torsoValue = rep.averageTorsoInclination;
+
+  const torsoMetric: AssessmentMetric = {
+    name: "Average Torso Inclination",
+    value:
+      torsoValue !== null &&
+      torsoValue !== undefined &&
+      Number.isFinite(torsoValue) &&
+      torsoValue >= 0 &&
+      torsoValue <= 90
+        ? Number(torsoValue.toFixed(1))
+        : null,
+    unit: "degrees",
+    status: "cannot_assess",
+    message:
+      torsoValue !== null &&
+      torsoValue !== undefined &&
+      Number.isFinite(torsoValue) &&
+      torsoValue >= 0 &&
+      torsoValue <= 90
+        ? "Torso inclination was measured. No universal pass/fail threshold is applied."
+        : "Torso inclination could not be measured reliably."
+  };
+
   const metrics = [
     kneeMetric,
     depthMetric,
     durationMetric,
+    torsoMetric,
   ];
 
+  // Exclude measurements that are not graded from the repetition status.
   const assessableMetrics = metrics.filter(
     (metric) => metric.status !== "cannot_assess"
   );
@@ -102,6 +127,12 @@ export function assessRepetition(
   if (durationMetric.status === "needs_improvement") {
     recommendations.push(
       "Review your repetition tempo and movement control."
+    );
+  }
+
+  if (torsoMetric.value === null) {
+    recommendations.push(
+      "Keep your shoulders and hips visible to improve torso measurement."
     );
   }
 

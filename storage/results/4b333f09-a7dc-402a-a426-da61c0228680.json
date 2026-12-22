@@ -1,0 +1,115 @@
+{
+  "videoId": "4b333f09-a7dc-402a-a426-da61c0228680",
+  "totalReps": 2,
+  "overallScore": 100,
+  "assessments": [
+    {
+      "repNumber": 1,
+      "overallStatus": "good",
+      "metrics": [
+        {
+          "name": "Minimum Knee Angle",
+          "value": 74,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Indicates the maximum knee flexion detected during this repetition."
+        },
+        {
+          "name": "Squat Depth Indicator",
+          "value": 74,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Uses the minimum knee angle as a rough indicator of squat depth."
+        },
+        {
+          "name": "Repetition Duration",
+          "value": 2.8,
+          "unit": "seconds",
+          "status": "good",
+          "message": "Measures the total duration of the repetition."
+        }
+      ],
+      "recommendations": [
+        "No issues were identified by the currently implemented checks."
+      ]
+    },
+    {
+      "repNumber": 2,
+      "overallStatus": "good",
+      "metrics": [
+        {
+          "name": "Minimum Knee Angle",
+          "value": 74,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Indicates the maximum knee flexion detected during this repetition."
+        },
+        {
+          "name": "Squat Depth Indicator",
+          "value": 74,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Uses the minimum knee angle as a rough indicator of squat depth."
+        },
+        {
+          "name": "Repetition Duration",
+          "value": 3.03,
+          "unit": "seconds",
+          "status": "good",
+          "message": "Measures the total duration of the repetition."
+        }
+      ],
+      "recommendations": [
+        "No issues were identified by the currently implemented checks."
+      ]
+    }
+  ],
+  "techniqueAssessment": {
+    "overallScore": 100,
+    "totalReps": 2,
+    "criteria": [
+      {
+        "name": "Squat depth",
+        "status": "good",
+        "score": 100,
+        "measuredValue": 74,
+        "measuredUnit": "degrees",
+        "message": "Your measured knee angles indicate good squat depth.",
+        "recommendation": "Continue maintaining consistent depth."
+      },
+      {
+        "name": "Rep consistency",
+        "status": "cannot_assess",
+        "score": null,
+        "message": "At least three repetitions are needed for this assessment.",
+        "recommendation": "Record at least three complete repetitions at a steady pace."
+      },
+      {
+        "name": "Rep duration",
+        "status": "good",
+        "score": 100,
+        "measuredValue": 2.92,
+        "measuredUnit": "seconds",
+        "message": "Average repetition duration is within the configured range.",
+        "recommendation": "Continue using a controlled movement tempo."
+      },
+      {
+        "name": "Torso inclination",
+        "status": "cannot_assess",
+        "score": null,
+        "measuredValue": 24.5,
+        "measuredUnit": "degrees",
+        "message": "Average measured torso inclination: 24.5°. This measurement is displayed for reference and is not assigned a pass/fail grade.",
+        "recommendation": "Review your torso position in the video. Appropriate inclination depends on your body proportions, squat style, and camera angle."
+      }
+    ],
+    "summary": "Your measured squat indicators look good.",
+    "recommendations": [
+      "Record at least three complete repetitions at a steady pace.",
+      "Review your torso position in the video. Appropriate inclination depends on your body proportions, squat style, and camera angle."
+    ],
+    "createdAt": "2026-12-22T21:17:54.033Z"
+  },
+  "summary": "Your measured squat indicators look good.",
+  "createdAt": "2026-12-22T21:17:54.033Z"
+}

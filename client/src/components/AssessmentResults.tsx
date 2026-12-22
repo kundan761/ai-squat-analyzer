@@ -23,6 +23,7 @@ interface TechniqueCriterion {
   message: string;
   recommendation: string;
   measuredValue?: number;
+  measuredUnit?: string;
 }
 
 interface Assessment {
@@ -111,6 +112,7 @@ export default function AssessmentResults({
               <span className="results-eyebrow">
                 TECHNIQUE EVALUATION
               </span>
+
               <h3>Movement Analysis</h3>
             </div>
 
@@ -128,7 +130,9 @@ export default function AssessmentResults({
                 <div className="criterion-top">
                   <h4>{criterion.name}</h4>
 
-                  <span className={`status-badge ${criterion.status}`}>
+                  <span
+                    className={`status-badge ${criterion.status}`}
+                  >
                     {getStatusLabel(criterion.status)}
                   </span>
                 </div>
@@ -142,9 +146,16 @@ export default function AssessmentResults({
                 <p>{criterion.message}</p>
 
                 {criterion.measuredValue !== undefined && (
-                  <span className="measured-value">
-                    Measured value: {criterion.measuredValue}
-                  </span>
+                  <div className="measured-value">
+                    <span>Measured value</span>
+
+                    <strong>
+                      {criterion.measuredValue}
+                      {criterion.measuredUnit
+                        ? ` ${criterion.measuredUnit}`
+                        : ""}
+                    </strong>
+                  </div>
                 )}
 
                 <div className="criterion-recommendation">
@@ -154,6 +165,21 @@ export default function AssessmentResults({
               </article>
             ))}
           </div>
+
+          {/* Overall Recommendations */}
+          {technique.recommendations.length > 0 && (
+            <div className="technique-recommendations">
+              <h4>Improvement Recommendations</h4>
+
+              <ul>
+                {technique.recommendations.map(
+                  (recommendation, index) => (
+                    <li key={index}>{recommendation}</li>
+                  )
+                )}
+              </ul>
+            </div>
+          )}
         </section>
       )}
 
@@ -164,6 +190,7 @@ export default function AssessmentResults({
             <span className="results-eyebrow">
               REP-BY-REP BREAKDOWN
             </span>
+
             <h3>Individual Repetitions</h3>
           </div>
         </div>
@@ -179,7 +206,9 @@ export default function AssessmentResults({
               <div className="rep-result-header">
                 <h4>Repetition {rep.repNumber}</h4>
 
-                <span className={`status-badge ${rep.overallStatus}`}>
+                <span
+                  className={`status-badge ${rep.overallStatus}`}
+                >
                   {getStatusLabel(rep.overallStatus)}
                 </span>
               </div>
@@ -212,9 +241,11 @@ export default function AssessmentResults({
                   <strong>Recommendations</strong>
 
                   <ul>
-                    {rep.recommendations.map((recommendation, index) => (
-                      <li key={index}>{recommendation}</li>
-                    ))}
+                    {rep.recommendations.map(
+                      (recommendation, index) => (
+                        <li key={index}>{recommendation}</li>
+                      )
+                    )}
                   </ul>
                 </div>
               )}

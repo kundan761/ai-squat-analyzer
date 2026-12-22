@@ -6,4 +6,7 @@ export interface RepStatistics {
   kneeSide: "left" | "right";
   startTimeMs: number;
   endTimeMs: number;
+  minimumTorsoInclination?: number | null;
+  maximumTorsoInclination?: number | null;
+  averageTorsoInclination?: number | null;
 }

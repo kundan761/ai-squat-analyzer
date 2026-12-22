@@ -19,6 +19,9 @@ export interface RepStatistics {
   kneeSide: RepKneeSide;
   startTimeMs: number;
   endTimeMs: number;
+  minimumTorsoInclination: number | null;
+  maximumTorsoInclination: number | null;
+  averageTorsoInclination: number | null;
 }
 
 export interface RepDetectionResult {
@@ -52,8 +55,11 @@ export class RepDetector {
 
   private repHistory: RepStatistics[] = [];
 
-  // Prefer the left knee when both sides are visible.
-  // This gives each repetition a deterministic starting side.
+  private minimumTorsoInclination = Infinity;
+  private maximumTorsoInclination = -Infinity;
+  private torsoAngleTotal = 0;
+  private torsoAngleCount = 0;
+
   private selectAvailableKnee(
     angles: SquatAngles
   ): { angle: number | null; side: KneeSide } {
@@ -77,7 +83,6 @@ export class RepDetector {
     return { angle: null, side: "none" };
   }
 
-  // Once a repetition starts, only use its locked knee.
   private selectLockedKnee(
     angles: SquatAngles
   ): number | null {
@@ -112,6 +117,32 @@ export class RepDetector {
     return total / this.angleHistory.length;
   }
 
+  private recordTorsoInclination(
+    angle: number | null
+  ): void {
+    if (
+      angle === null ||
+      !Number.isFinite(angle) ||
+      angle < 0 ||
+      angle > 90
+    ) {
+      return;
+    }
+
+    this.minimumTorsoInclination = Math.min(
+      this.minimumTorsoInclination,
+      angle
+    );
+
+    this.maximumTorsoInclination = Math.max(
+      this.maximumTorsoInclination,
+      angle
+    );
+
+    this.torsoAngleTotal += angle;
+    this.torsoAngleCount++;
+  }
+
   private resetCurrentRep(): void {
     this.lowestAngle = 180;
     this.highestAngle = 0;
@@ -119,6 +150,11 @@ export class RepDetector {
     this.startTimeMs = null;
     this.reachedBottom = false;
     this.lockedSide = null;
+
+    this.minimumTorsoInclination = Infinity;
+    this.maximumTorsoInclination = -Infinity;
+    this.torsoAngleTotal = 0;
+    this.torsoAngleCount = 0;
   }
 
   private getLastRep(): RepStatistics | null {
@@ -139,17 +175,40 @@ export class RepDetector {
       return null;
     }
 
+    const hasTorsoMeasurements =
+      this.torsoAngleCount > 0;
+
     const completedRep: RepStatistics = {
       repNumber: this.repCount + 1,
+
       minimumKneeAngle: Math.round(this.lowestAngle),
       maximumKneeAngle: Math.round(this.highestAngle),
+
       durationMs: Math.max(
         0,
         timestampMs - this.startTimeMs
       ),
+
       kneeSide: this.lockedSide,
       startTimeMs: this.startTimeMs,
       endTimeMs: timestampMs,
+
+      minimumTorsoInclination: hasTorsoMeasurements
+        ? Number(this.minimumTorsoInclination.toFixed(2))
+        : null,
+
+      maximumTorsoInclination: hasTorsoMeasurements
+        ? Number(this.maximumTorsoInclination.toFixed(2))
+        : null,
+
+      averageTorsoInclination: hasTorsoMeasurements
+        ? Number(
+            (
+              this.torsoAngleTotal /
+              this.torsoAngleCount
+            ).toFixed(2)
+          )
+        : null,
     };
 
     this.repCount++;
@@ -160,7 +219,8 @@ export class RepDetector {
 
   update(
     angles: SquatAngles,
-    timestampMs: number
+    timestampMs: number,
+    torsoInclination: number | null = null
   ): RepDetectionResult {
     if (!Number.isFinite(timestampMs)) {
       return {
@@ -178,16 +238,14 @@ export class RepDetector {
 
     if (this.lockedSide !== null) {
       rawAngle = this.selectLockedKnee(angles);
-      selectedSide = rawAngle === null
-        ? "none"
-        : this.lockedSide;
+      selectedSide =
+        rawAngle === null ? "none" : this.lockedSide;
     } else {
       const selected = this.selectAvailableKnee(angles);
       rawAngle = selected.angle;
       selectedSide = selected.side;
     }
 
-    // Do not switch sides if the locked knee is temporarily invisible.
     if (rawAngle === null) {
       return {
         repCount: this.repCount,
@@ -223,7 +281,6 @@ export class RepDetector {
         if (kneeAngle < STANDING_THRESHOLD) {
           this.phase = "descending";
 
-          // Lock the side when the repetition begins.
           this.lockedSide =
             selectedSide === "left" ||
             selectedSide === "right"
@@ -313,6 +370,19 @@ export class RepDetector {
 
         break;
       }
+    }
+
+    // Record torso measurements only during an active repetition.
+    if (
+      this.lockedSide !== null &&
+      this.startTimeMs !== null &&
+      (
+        this.phase === "descending" ||
+        this.phase === "bottom" ||
+        this.phase === "ascending"
+      )
+    ) {
+      this.recordTorsoInclination(torsoInclination);
     }
 
     return {

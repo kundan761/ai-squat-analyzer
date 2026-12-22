@@ -8,6 +8,7 @@ import {
 
 import {
   calculateSquatAngles,
+  calculateTorsoInclination,
 } from "../services/angleCalculator";
 
 import {
@@ -63,8 +64,7 @@ export default function PoseOverlay({
 
     const runDetection = async () => {
       try {
-        const poseLandmarker =
-          await initializePoseDetection();
+        await initializePoseDetection();
 
         if (!isActive) return;
 
@@ -84,12 +84,7 @@ export default function PoseOverlay({
               canvas.width = width;
               canvas.height = height;
 
-              context.clearRect(
-                0,
-                0,
-                width,
-                height
-              );
+              context.clearRect(0, 0, width, height);
 
               const timestamp = Math.max(
                 1,
@@ -99,10 +94,7 @@ export default function PoseOverlay({
 
               lastTimestamp = timestamp;
 
-              const results = detectPose(
-                video,
-                timestamp
-              );
+              const results = detectPose(video, timestamp);
 
               if (results.landmarks.length > 0) {
                 const landmarks = results.landmarks[0];
@@ -114,10 +106,19 @@ export default function PoseOverlay({
                   height
                 );
 
-                // Update repetition detector.
+                // Calculate torso inclination using shoulder and hip landmarks.
+                const torsoInclination =
+                  calculateTorsoInclination(
+                    landmarks,
+                    width,
+                    height
+                  );
+
+                // Update repetition detector with joint angles and torso measurement.
                 const repResult = repDetector.update(
                   angles,
-                  timestamp
+                  timestamp,
+                  torsoInclination
                 );
 
                 // Draw skeleton connections.
@@ -154,9 +155,7 @@ export default function PoseOverlay({
 
                 // Draw pose landmarks.
                 for (const landmark of landmarks) {
-                  if (
-                    (landmark.visibility ?? 1) < 0.5
-                  ) {
+                  if ((landmark.visibility ?? 1) < 0.5) {
                     continue;
                   }
 
@@ -178,14 +177,13 @@ export default function PoseOverlay({
                 }
 
                 // Draw live analysis panel.
-                context.fillStyle =
-                  "rgba(0, 0, 0, 0.8)";
+                context.fillStyle = "rgba(0, 0, 0, 0.8)";
 
                 context.fillRect(
                   10,
                   10,
-                  250,
-                  135
+                  270,
+                  165
                 );
 
                 context.fillStyle = "#FFFFFF";
@@ -214,9 +212,19 @@ export default function PoseOverlay({
                 );
 
                 context.fillText(
-                  `Side: ${repResult.selectedSide}`,
+                  `Torso angle: ${
+                    torsoInclination !== null
+                      ? `${torsoInclination.toFixed(1)}°`
+                      : "--"
+                  }`,
                   20,
                   119
+                );
+
+                context.fillText(
+                  `Side: ${repResult.selectedSide}`,
+                  20,
+                  146
                 );
 
                 // Handle completed repetitions.
@@ -247,6 +255,11 @@ export default function PoseOverlay({
                   );
 
                   console.log(
+                    "Torso Inclination:",
+                    torsoInclination
+                  );
+
+                  console.log(
                     "Repetition Analysis:",
                     repResult
                   );
@@ -254,12 +267,7 @@ export default function PoseOverlay({
                   lastLogTime = now;
                 }
               } else {
-                context.clearRect(
-                  0,
-                  0,
-                  width,
-                  height
-                );
+                context.clearRect(0, 0, width, height);
               }
             }
           }
@@ -283,7 +291,6 @@ export default function PoseOverlay({
 
     return () => {
       isActive = false;
-
       cancelAnimationFrame(animationFrameId);
     };
   }, [video, onRepsUpdate]);
