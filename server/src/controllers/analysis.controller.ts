@@ -3,12 +3,14 @@ import type { Request, Response } from "express";
 import { z } from "zod";
 
 import { assessRepetition } from "../services/assessment.service";
+import { evaluateSquatTechnique } from "../services/techniqueAssessment.service";
 
 import {
   saveAssessment,
   getAssessment,
   getAllAssessments,
 } from "../services/assessmentStorage.service";
+
 import { SquatAssessment } from "../types/assessment.types";
 
 const repSchema = z.object({
@@ -52,49 +54,43 @@ export async function analyzeVideo(req: Request, res: Response) {
   try {
     const { reps } = validation.data;
 
+    // 1. Assess each repetition individually.
     const assessments = reps.map((rep) =>
       assessRepetition(rep)
     );
 
-    const assessable = assessments.filter(
-      (assessment) =>
-        assessment.overallStatus !== "cannot_assess"
-    );
+    // 2. Evaluate overall squat technique.
+    const techniqueAssessment = evaluateSquatTechnique(reps);
 
-    const goodCount = assessable.filter(
-      (assessment) =>
-        assessment.overallStatus === "good"
-    ).length;
-
-    const overallScore =
-      assessable.length > 0
-        ? Math.round(
-            (goodCount / assessable.length) * 100
-          )
-        : null;
-
-    const summary =
-      assessments.length === 0
-        ? "No completed repetitions were provided."
-        : `${goodCount} of ${assessable.length} assessable repetitions passed the current checks.`;
-
+    // 3. Create the complete analysis report.
     const analysis = {
       videoId,
       totalReps: reps.length,
-      overallScore,
+
+      // Overall score from assessable technique criteria.
+      overallScore: techniqueAssessment.overallScore,
+
+      // Existing individual repetition assessments.
       assessments,
-      summary,
+
+      // New overall technique assessment.
+      techniqueAssessment,
+
+      summary: techniqueAssessment.summary,
+
       createdAt: new Date().toISOString(),
     } as unknown as SquatAssessment;
 
-    // Save assessment to JSON storage.
+    // 4. Save the complete report to JSON storage.
     await saveAssessment(analysis);
 
+    // 5. Return the report to the frontend.
     return res.status(200).json({
       success: true,
-      message: "Assessment generated and saved successfully.",
+      message: "Squat technique assessment generated successfully.",
       analysis,
     });
+
   } catch (error) {
     console.error("Assessment error:", error);
 
@@ -135,6 +131,7 @@ export async function getVideoAssessment(
       success: true,
       analysis: assessment,
     });
+
   } catch (error) {
     console.error("Assessment retrieval error:", error);
 
@@ -145,6 +142,7 @@ export async function getVideoAssessment(
   }
 }
 
+// Retrieve assessment history.
 export async function getAllVideoAssessments(
   req: Request,
   res: Response
@@ -165,6 +163,7 @@ export async function getAllVideoAssessments(
       total: history.length,
       history,
     });
+
   } catch (error) {
     console.error("Assessment history error:", error);
 

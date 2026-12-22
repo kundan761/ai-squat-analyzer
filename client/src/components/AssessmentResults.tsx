@@ -1,130 +1,228 @@
-import type {
-  SquatAssessment,
-  AssessmentStatus,
-} from "../types/assessment.types";
 
-interface AssessmentResultsProps {
-  assessment: SquatAssessment | null;
+import "./AssessmentResults.css";
+
+interface Metric {
+  name: string;
+  value: number | null;
+  unit: string;
+  status: "good" | "needs_improvement" | "cannot_assess";
+  message: string;
 }
 
-function getStatusLabel(status: AssessmentStatus): string {
+interface RepAssessment {
+  repNumber: number;
+  overallStatus: "good" | "needs_improvement" | "cannot_assess";
+  metrics: Metric[];
+  recommendations: string[];
+}
+
+interface TechniqueCriterion {
+  name: string;
+  status: "good" | "needs_improvement" | "cannot_assess";
+  score: number | null;
+  message: string;
+  recommendation: string;
+  measuredValue?: number;
+}
+
+interface Assessment {
+  videoId: string;
+  totalReps: number;
+  overallScore: number | null;
+  summary: string;
+  assessments: RepAssessment[];
+  techniqueAssessment?: {
+    overallScore: number | null;
+    totalReps: number;
+    criteria: TechniqueCriterion[];
+    summary: string;
+    recommendations: string[];
+  };
+  createdAt: string;
+}
+
+interface AssessmentResultsProps {
+  assessment: Assessment;
+}
+
+function getStatusLabel(status: string) {
   switch (status) {
     case "good":
       return "Good";
     case "needs_improvement":
       return "Needs Improvement";
-    case "cannot_assess":
+    default:
       return "Cannot Assess";
   }
 }
 
-function formatValue(
-  value: number | null,
-  unit: string
-): string {
-  if (value === null) return "N/A";
-
-  return `${value}${unit === "degrees" ? "°" : ` ${unit}`}`;
+function getScoreLabel(score: number | null) {
+  return score === null ? "N/A" : `${score}/100`;
 }
 
 export default function AssessmentResults({
   assessment,
 }: AssessmentResultsProps) {
-  if (!assessment) return null;
+  const technique = assessment.techniqueAssessment;
 
   return (
-    <section className="assessment-results">
-      <h2>Squat Technique Assessment</h2>
+    <div className="assessment-results">
 
-      <div className="assessment-overview">
-        <div className="assessment-score">
-          <span>Overall Score</span>
-          <strong>
-            {assessment.overallScore !== null
-              ? `${assessment.overallScore}%`
-              : "N/A"}
-          </strong>
-          <small>Based on currently implemented checks</small>
-        </div>
+      {/* Overall Score */}
+      <section className="results-overview">
+        <div>
+          <span className="results-eyebrow">
+            SQUAT ANALYSIS REPORT
+          </span>
 
-        <div className="assessment-summary">
-          <span>Total Repetitions</span>
-          <strong>{assessment.totalReps}</strong>
+          <h2>Assessment Results</h2>
+
           <p>{assessment.summary}</p>
         </div>
-      </div>
 
-      <h3>Individual Repetition Assessments</h3>
+        <div className="overall-score">
+          <strong>
+            {getScoreLabel(assessment.overallScore)}
+          </strong>
+          <span>Overall Score</span>
+        </div>
+      </section>
 
-      {assessment.assessments.length === 0 ? (
-        <p>No repetition assessments are available.</p>
-      ) : (
-        <div className="assessment-list">
-          {assessment.assessments.map((rep) => (
+      {/* General Statistics */}
+      <section className="results-stats">
+        <div className="result-stat">
+          <span>Total Repetitions</span>
+          <strong>{assessment.totalReps}</strong>
+        </div>
+
+        <div className="result-stat">
+          <span>Assessment Date</span>
+          <strong>
+            {new Date(assessment.createdAt).toLocaleDateString()}
+          </strong>
+        </div>
+      </section>
+
+      {/* Technique Assessment */}
+      {technique && (
+        <section className="technique-section">
+          <div className="section-heading">
+            <div>
+              <span className="results-eyebrow">
+                TECHNIQUE EVALUATION
+              </span>
+              <h3>Movement Analysis</h3>
+            </div>
+
+            <strong className="technique-score">
+              {getScoreLabel(technique.overallScore)}
+            </strong>
+          </div>
+
+          <div className="criteria-grid">
+            {technique.criteria.map((criterion, index) => (
+              <article
+                className="criterion-card"
+                key={`${criterion.name}-${index}`}
+              >
+                <div className="criterion-top">
+                  <h4>{criterion.name}</h4>
+
+                  <span className={`status-badge ${criterion.status}`}>
+                    {getStatusLabel(criterion.status)}
+                  </span>
+                </div>
+
+                {criterion.score !== null && (
+                  <strong className="criterion-score">
+                    {criterion.score}/100
+                  </strong>
+                )}
+
+                <p>{criterion.message}</p>
+
+                {criterion.measuredValue !== undefined && (
+                  <span className="measured-value">
+                    Measured value: {criterion.measuredValue}
+                  </span>
+                )}
+
+                <div className="criterion-recommendation">
+                  <strong>Recommendation</strong>
+                  <p>{criterion.recommendation}</p>
+                </div>
+              </article>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {/* Individual Repetitions */}
+      <section className="individual-reps">
+        <div className="section-heading">
+          <div>
+            <span className="results-eyebrow">
+              REP-BY-REP BREAKDOWN
+            </span>
+            <h3>Individual Repetitions</h3>
+          </div>
+        </div>
+
+        {assessment.assessments.length === 0 ? (
+          <p>No completed repetitions were assessed.</p>
+        ) : (
+          assessment.assessments.map((rep) => (
             <article
-              className="rep-assessment-card"
+              className="rep-result-card"
               key={rep.repNumber}
             >
-              <div className="rep-assessment-header">
+              <div className="rep-result-header">
                 <h4>Repetition {rep.repNumber}</h4>
 
-                <span
-                  className={`assessment-status ${rep.overallStatus}`}
-                >
+                <span className={`status-badge ${rep.overallStatus}`}>
                   {getStatusLabel(rep.overallStatus)}
                 </span>
               </div>
 
-              <div className="assessment-metrics">
+              <div className="rep-metrics">
                 {rep.metrics.map((metric, index) => (
                   <div
-                    className="assessment-metric"
+                    className="rep-metric"
                     key={`${metric.name}-${index}`}
                   >
-                    <div className="metric-heading">
-                      <strong>{metric.name}</strong>
+                    <span>{metric.name}</span>
 
-                      <span
-                        className={`assessment-status ${metric.status}`}
-                      >
-                        {getStatusLabel(metric.status)}
-                      </span>
-                    </div>
+                    <strong>
+                      {metric.value === null
+                        ? "N/A"
+                        : `${metric.value} ${metric.unit}`}
+                    </strong>
 
-                    <p className="metric-value">
-                      {formatValue(metric.value, metric.unit)}
-                    </p>
+                    <small>
+                      {getStatusLabel(metric.status)}
+                    </small>
 
-                    <p className="metric-message">
-                      {metric.message}
-                    </p>
+                    <p>{metric.message}</p>
                   </div>
                 ))}
               </div>
 
-              <div className="recommendations">
-                <h5>Recommendations</h5>
+              {rep.recommendations.length > 0 && (
+                <div className="rep-recommendations">
+                  <strong>Recommendations</strong>
 
-                {rep.recommendations.length > 0 ? (
                   <ul>
-                    {rep.recommendations.map(
-                      (recommendation, index) => (
-                        <li key={index}>{recommendation}</li>
-                      )
-                    )}
+                    {rep.recommendations.map((recommendation, index) => (
+                      <li key={index}>{recommendation}</li>
+                    ))}
                   </ul>
-                ) : (
-                  <p>No recommendations available.</p>
-                )}
-              </div>
+                </div>
+              )}
             </article>
-          ))}
-        </div>
-      )}
+          ))
+        )}
+      </section>
 
-      <p className="assessment-date">
-        Generated: {new Date(assessment.createdAt).toLocaleString()}
-      </p>
-    </section>
+    </div>
   );
 }
