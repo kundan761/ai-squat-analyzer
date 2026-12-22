@@ -1,6 +1,6 @@
 
 import { useEffect, useState } from "react";
-import backendUrl from "../constants/api";
+import PoseOverlay from "./PoseOverlay";
 
 interface UploadedVideo {
   id: string;
@@ -10,91 +10,85 @@ interface UploadedVideo {
   mimetype: string;
 }
 
-function VideoUpload() {
-  const [video, setVideo] = useState<File | null>(null);
-  const [previewUrl, setPreviewUrl] = useState("");
+export default function VideoUpload() {
+  const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [videoUrl, setVideoUrl] = useState<string | null>(null);
+  const [videoElement, setVideoElement] =
+    useState<HTMLVideoElement | null>(null);
+
   const [uploading, setUploading] = useState(false);
   const [message, setMessage] = useState("");
   const [uploadedVideo, setUploadedVideo] =
     useState<UploadedVideo | null>(null);
 
   useEffect(() => {
-    if (!video) {
-      setPreviewUrl("");
-      return;
-    }
+    return () => {
+      if (videoUrl) {
+        URL.revokeObjectURL(videoUrl);
+      }
+    };
+  }, [videoUrl]);
 
-    const url = URL.createObjectURL(video);
-    setPreviewUrl(url);
-
-    return () => URL.revokeObjectURL(url);
-  }, [video]);
-
-  function handleVideoChange(
+  const handleFileChange = (
     event: React.ChangeEvent<HTMLInputElement>
-  ) {
-    const selectedFile = event.target.files?.[0];
+  ) => {
+    const file = event.target.files?.[0];
 
-    setMessage("");
-    setUploadedVideo(null);
-
-    if (!selectedFile) {
-      setVideo(null);
-      return;
-    }
+    if (!file) return;
 
     const allowedTypes = [
       "video/mp4",
       "video/quicktime",
-      "video/webm"
+      "video/webm",
     ];
 
-    if (!allowedTypes.includes(selectedFile.type)) {
+    if (!allowedTypes.includes(file.type)) {
       setMessage("Please select an MP4, MOV, or WebM video.");
-      setVideo(null);
-      event.target.value = "";
       return;
     }
 
-    if (selectedFile.size > 100 * 1024 * 1024) {
-      setMessage("Video must be smaller than 100 MB.");
-      setVideo(null);
-      event.target.value = "";
+    if (file.size > 100 * 1024 * 1024) {
+      setMessage("Video size must be less than 100MB.");
       return;
     }
 
-    setVideo(selectedFile);
-  }
+    setSelectedFile(file);
+    setMessage("");
+    setUploadedVideo(null);
 
-  async function handleUpload() {
-    if (!video) {
+    setVideoElement(null);
+    setVideoUrl(URL.createObjectURL(file));
+  };
+
+  const handleUpload = async () => {
+    if (!selectedFile) {
       setMessage("Please select a video first.");
       return;
     }
 
-    setUploading(true);
-    setMessage("");
-
-    const formData = new FormData();
-    formData.append("video", video);
-
     try {
+      setUploading(true);
+      setMessage("");
+
+      const formData = new FormData();
+      formData.append("video", selectedFile);
+
       const response = await fetch(
-        `${backendUrl}/api/videos/upload`,
+        "http://localhost:5000/api/videos/upload",
         {
           method: "POST",
-          body: formData
+          body: formData,
         }
       );
 
       const data = await response.json();
 
-      if (!response.ok) {
+      if (!response.ok || !data.success) {
         throw new Error(data.message || "Upload failed.");
       }
 
       setUploadedVideo(data.video);
-      setMessage(data.message);
+      setMessage("Video uploaded successfully!");
     } catch (error) {
       setMessage(
         error instanceof Error
@@ -104,41 +98,40 @@ function VideoUpload() {
     } finally {
       setUploading(false);
     }
-  }
+  };
 
   return (
-    <section className="upload-card">
-      <h2>Upload Your Squat Video</h2>
-
-      <p>Select a video to preview and upload.</p>
+    <div className="upload-card">
+      <h2>Upload Squat Video</h2>
 
       <input
         type="file"
         accept="video/mp4,video/quicktime,video/webm"
-        onChange={handleVideoChange}
+        onChange={handleFileChange}
       />
 
-      {previewUrl && (
-        <div className="video-preview">
-          <h3>Video Preview</h3>
-
+      {videoUrl && (
+        <div className="video-container">
           <video
-            src={previewUrl}
+            ref={setVideoElement}
+            src={videoUrl}
             controls
-            width="100%"
+            playsInline
           />
+
+          <PoseOverlay video={videoElement} />
         </div>
       )}
 
-      {video && (
+      {selectedFile && (
         <p>
-          Selected: <strong>{video.name}</strong>
+          Selected: {selectedFile.name}
         </p>
       )}
 
       <button
         onClick={handleUpload}
-        disabled={!video || uploading}
+        disabled={!selectedFile || uploading}
       >
         {uploading ? "Uploading..." : "Upload Video"}
       </button>
@@ -146,17 +139,15 @@ function VideoUpload() {
       {message && <p>{message}</p>}
 
       {uploadedVideo && (
-        <div>
-          <h3>Upload Details</h3>
-          <p>Filename: {uploadedVideo.filename}</p>
+        <div className="upload-result">
+          <h3>Uploaded Video Details</h3>
+          <p>Filename: {uploadedVideo.originalName}</p>
           <p>
             Size: {(uploadedVideo.size / (1024 * 1024)).toFixed(2)} MB
           </p>
           <p>Video ID: {uploadedVideo.id}</p>
         </div>
       )}
-    </section>
+    </div>
   );
 }
-
-export default VideoUpload;
