@@ -1,10 +1,10 @@
-
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 
 import PoseOverlay from "./PoseOverlay";
 import AnalysisDashboard from "./AnalysisDashboard";
 import AssessmentResults from "./AssessmentResults";
 import AnalysisHistory from "./AnalysisHistory";
+import RepTimeline from "./RepTimeline";
 
 import type { RepStatistics } from "../services/repDetector";
 
@@ -16,25 +16,35 @@ interface UploadedVideo {
   mimetype: string;
 }
 
-interface VideoUploadProps {
-  // Add optional props here if your parent component needs them.
-}
+interface VideoUploadProps {}
 
 export default function VideoUpload({}: VideoUploadProps) {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [videoUrl, setVideoUrl] = useState<string | null>(null);
-  const [videoElement, setVideoElement] =
-    useState<HTMLVideoElement | null>(null);
+  const [videoElement, setVideoElement] = useState<HTMLVideoElement | null>(
+    null,
+  );
 
   const [uploading, setUploading] = useState(false);
   const [analyzing, setAnalyzing] = useState(false);
 
   const [message, setMessage] = useState("");
-  const [uploadedVideo, setUploadedVideo] =
-    useState<UploadedVideo | null>(null);
+  const [uploadedVideo, setUploadedVideo] = useState<UploadedVideo | null>(
+    null,
+  );
 
   const [repHistory, setRepHistory] = useState<RepStatistics[]>([]);
   const [assessment, setAssessment] = useState<any>(null);
+
+  // Release the current video URL when the component unmounts
+  // or when a new video URL replaces it.
+  useEffect(() => {
+    return () => {
+      if (videoUrl) {
+        URL.revokeObjectURL(videoUrl);
+      }
+    };
+  }, [videoUrl]);
 
   // Update repetition history when a repetition is completed.
   const handleRepsUpdate = useCallback((reps: RepStatistics[]) => {
@@ -43,18 +53,12 @@ export default function VideoUpload({}: VideoUploadProps) {
   }, []);
 
   // Handle video selection.
-  const handleFileChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
+  const handleFileChange = (event: React.ChangeEvent<HTMLInputElement>) => {
     const file = event.target.files?.[0];
 
     if (!file) return;
 
-    const allowedTypes = [
-      "video/mp4",
-      "video/quicktime",
-      "video/webm",
-    ];
+    const allowedTypes = ["video/mp4", "video/quicktime", "video/webm"];
 
     if (!allowedTypes.includes(file.type)) {
       setMessage("Please select an MP4, MOV, or WebM video.");
@@ -70,14 +74,10 @@ export default function VideoUpload({}: VideoUploadProps) {
       return;
     }
 
-    // Release the previous object URL.
-    if (videoUrl) {
-      URL.revokeObjectURL(videoUrl);
-    }
-
     setSelectedFile(file);
     setVideoUrl(URL.createObjectURL(file));
 
+    setVideoElement(null);
     setUploadedVideo(null);
     setRepHistory([]);
     setAssessment(null);
@@ -99,13 +99,10 @@ export default function VideoUpload({}: VideoUploadProps) {
       const formData = new FormData();
       formData.append("video", selectedFile);
 
-      const response = await fetch(
-        "http://localhost:5000/api/videos/upload",
-        {
-          method: "POST",
-          body: formData,
-        }
-      );
+      const response = await fetch("http://localhost:5000/api/videos/upload", {
+        method: "POST",
+        body: formData,
+      });
 
       const data = await response.json();
 
@@ -119,7 +116,7 @@ export default function VideoUpload({}: VideoUploadProps) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Something went wrong during upload."
+          : "Something went wrong during upload.",
       );
     } finally {
       setUploading(false);
@@ -152,7 +149,7 @@ export default function VideoUpload({}: VideoUploadProps) {
           body: JSON.stringify({
             reps: repHistory,
           }),
-        }
+        },
       );
 
       const data = await response.json();
@@ -165,9 +162,7 @@ export default function VideoUpload({}: VideoUploadProps) {
       setMessage("Squat assessment generated and saved successfully!");
     } catch (error) {
       setMessage(
-        error instanceof Error
-          ? error.message
-          : "Failed to analyze squat."
+        error instanceof Error ? error.message : "Failed to analyze squat.",
       );
     } finally {
       setAnalyzing(false);
@@ -180,15 +175,13 @@ export default function VideoUpload({}: VideoUploadProps) {
 
     try {
       const response = await fetch(
-        `http://localhost:5000/api/analysis/${videoId}`
+        `http://localhost:5000/api/analysis/${videoId}`,
       );
 
       const data = await response.json();
 
       if (!response.ok || !data.success) {
-        throw new Error(
-          data.message || "Unable to load saved assessment."
-        );
+        throw new Error(data.message || "Unable to load saved assessment.");
       }
 
       setAssessment(data.analysis);
@@ -197,7 +190,7 @@ export default function VideoUpload({}: VideoUploadProps) {
       setMessage(
         error instanceof Error
           ? error.message
-          : "Failed to load saved assessment."
+          : "Failed to load saved assessment.",
       );
     }
   };
@@ -236,7 +229,7 @@ export default function VideoUpload({}: VideoUploadProps) {
         </p>
       )}
 
-      {/* Selected video and pose detection */}
+      {/* Video preview and pose detection */}
       {videoUrl && (
         <div className="video-section">
           <h3>Video Preview</h3>
@@ -247,6 +240,7 @@ export default function VideoUpload({}: VideoUploadProps) {
               src={videoUrl}
               controls
               playsInline
+              preload="metadata"
             />
 
             {videoElement && (
@@ -256,6 +250,8 @@ export default function VideoUpload({}: VideoUploadProps) {
               />
             )}
           </div>
+
+          <RepTimeline video={videoElement} reps={repHistory} />
         </div>
       )}
 
@@ -265,8 +261,7 @@ export default function VideoUpload({}: VideoUploadProps) {
           <h3>Uploaded Video Details</h3>
 
           <p>
-            <strong>Filename:</strong>{" "}
-            {uploadedVideo.originalName}
+            <strong>Filename:</strong> {uploadedVideo.originalName}
           </p>
 
           <p>
@@ -281,25 +276,16 @@ export default function VideoUpload({}: VideoUploadProps) {
       )}
 
       {/* Repetition statistics */}
-      {repHistory.length > 0 && (
-        <AnalysisDashboard reps={repHistory} />
-      )}
+      {repHistory.length > 0 && <AnalysisDashboard reps={repHistory} />}
 
       {/* Generate assessment */}
       {videoUrl && (
         <div className="analyze-button-container">
-          <div
-            className="analyze-button-wrapper"
-            data-tooltip={analyzeTooltip}
-          >
+          <div className="analyze-button-wrapper" data-tooltip={analyzeTooltip}>
             <button
               className="analyze-button"
               onClick={handleAnalyze}
-              disabled={
-                !uploadedVideo ||
-                repHistory.length === 0 ||
-                analyzing
-              }
+              disabled={!uploadedVideo || repHistory.length === 0 || analyzing}
             >
               {analyzing ? "Analyzing..." : "Analyze Squat"}
             </button>
@@ -308,14 +294,10 @@ export default function VideoUpload({}: VideoUploadProps) {
       )}
 
       {/* Assessment results */}
-      {assessment && (
-        <AssessmentResults assessment={assessment} />
-      )}
+      {assessment && <AssessmentResults assessment={assessment} />}
 
       {/* Previously saved assessments */}
-      <AnalysisHistory
-        onSelectAssessment={handleOpenAssessment}
-      />
+      <AnalysisHistory onSelectAssessment={handleOpenAssessment} />
     </div>
   );
 }
