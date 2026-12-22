@@ -1,0 +1,39 @@
+{
+  "videoId": "7d77c5f2-1e3b-47cf-8ae1-53cd3745a01e",
+  "totalReps": 1,
+  "overallScore": 100,
+  "assessments": [
+    {
+      "repNumber": 1,
+      "overallStatus": "good",
+      "metrics": [
+        {
+          "name": "Minimum Knee Angle",
+          "value": 85,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Indicates the maximum knee flexion detected during this repetition."
+        },
+        {
+          "name": "Squat Depth Indicator",
+          "value": 85,
+          "unit": "degrees",
+          "status": "good",
+          "message": "Uses the minimum knee angle as a rough indicator of squat depth."
+        },
+        {
+          "name": "Repetition Duration",
+          "value": 2.5,
+          "unit": "seconds",
+          "status": "good",
+          "message": "Measures the total duration of the repetition."
+        }
+      ],
+      "recommendations": [
+        "No issues were identified by the currently implemented checks."
+      ]
+    }
+  ],
+  "summary": "1 of 1 assessable repetitions passed the current checks.",
+  "createdAt": "2026-12-22T19:56:04.040Z"
+}

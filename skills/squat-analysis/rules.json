@@ -1,0 +1,28 @@
+{
+  "knee_angle": {
+    "name": "Knee Angle",
+    "unit": "degrees",
+    "good": {
+      "min": 60,
+      "max": 130
+    },
+    "description": "Measures knee flexion during the squat."
+  },
+  "squat_depth": {
+    "name": "Squat Depth",
+    "unit": "degrees",
+    "good": {
+      "max": 100
+    },
+    "description": "Uses the minimum knee angle as a rough depth indicator."
+  },
+  "rep_duration": {
+    "name": "Repetition Duration",
+    "unit": "seconds",
+    "good": {
+      "min": 1,
+      "max": 6
+    },
+    "description": "Measures the time taken to complete one repetition."
+  }
+}
